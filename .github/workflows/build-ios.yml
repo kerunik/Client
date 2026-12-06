@@ -3,6 +3,9 @@ name: Build Unsigned iOS IPA
 on:
   workflow_dispatch:
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   build-ios:
     runs-on: macos-latest
@@ -11,25 +14,18 @@ jobs:
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: true
 
-      - name: Install build dependencies
-        run: |
-          brew install just xcodegen cmake
+      - name: Setup Rust (project action)
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-key: ios-ipa
 
-      - name: Install Rust targets for iOS
-        run: |
-          rustup show
-          rustup target add aarch64-apple-ios
+      - name: Install build tools
+        run: brew install xcodegen cmake
 
-      - name: Prepare MoltenVK and OpenAL
-        run: |
-          python3 tools/fetch_moltenvk.py ios
-          python3 tools/build_openal.py ios || python3 tools/build_openal.py
-
-      - name: Build Rust pomme-ios binary
-        run: |
-          cargo build --release --target aarch64-apple-ios --bin pomme-ios
+      - name: Add iOS target
+        run: rustup target add aarch64-apple-ios
 
       - name: Generate Xcode project and build unsigned .app
         run: |
@@ -50,7 +46,7 @@ jobs:
       - name: Package into unsigned .ipa
         run: |
           mkdir -p Payload
-          APP_PATH=$(find pomme-ios/build -name "*.app" | head -n 1)
+          APP_PATH=$(find pomme-ios/build -name "Pomme.app" | head -n 1)
           echo "Found app at: $APP_PATH"
           cp -r "$APP_PATH" Payload/
           zip -r Pomme-unsigned.ipa Payload
