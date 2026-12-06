@@ -20,30 +20,21 @@ jobs:
       - name: Install Rust targets for iOS
         run: |
           rustup show
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          rustup target add aarch64-apple-ios
 
-      - name: Inspect justfile ios recipes
+      - name: Prepare MoltenVK and OpenAL
         run: |
-          just --show ios-device || true
-          just --show ios-archive || true
-          cat pomme-ios/project.yml || true
-
-      - name: Prepare MoltenVK, OpenAL and Xcode project
-        run: |
-          if [ -f "tools/fetch_moltenvk.py" ]; then python3 tools/fetch_moltenvk.py; fi
-          if [ -f "pomme-ios/tools/fetch_moltenvk.py" ]; then (cd pomme-ios && python3 tools/fetch_moltenvk.py); fi
-          if [ -f "tools/build_openal.py" ]; then python3 tools/build_openal.py; fi
-          if [ -f "pomme-ios/tools/build_openal.py" ]; then (cd pomme-ios && python3 tools/build_openal.py); fi
-          cd pomme-ios
-          xcodegen generate
+          python3 tools/fetch_moltenvk.py ios
+          python3 tools/build_openal.py ios || python3 tools/build_openal.py
 
       - name: Build Rust pomme-ios binary
         run: |
           cargo build --release --target aarch64-apple-ios --bin pomme-ios
 
-      - name: Build Unsigned .app via Xcode
+      - name: Generate Xcode project and build unsigned .app
         run: |
           cd pomme-ios
+          xcodegen generate
           xcodebuild build \
             -project Pomme.xcodeproj \
             -scheme Pomme \
