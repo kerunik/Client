@@ -27,6 +27,9 @@ jobs:
       - name: Add iOS target
         run: rustup target add aarch64-apple-ios
 
+      - name: Pre-download MoltenVK (avoid stdout pollution)
+        run: python3 tools/fetch_moltenvk.py ios
+
       - name: Generate Xcode project and build unsigned .app
         run: |
           cd pomme-ios
