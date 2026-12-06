@@ -13,49 +13,54 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install just and xcodegen
-        run: brew install just xcodegen
+      - name: Install build dependencies
+        run: |
+          brew install just xcodegen cmake
 
-      - name: Install Rust target for iOS
+      - name: Install Rust targets for iOS
         run: |
           rustup show
-          rustup target add aarch64-apple-ios
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
-      - name: Inspect recipes and pomme-ios
+      - name: Inspect justfile ios recipes
         run: |
-          just --list || true
-          ls -la pomme-ios/
-          cat pomme-ios/README.md || true
-          if [ -f "pomme-ios/project.yml" ]; then
-            cd pomme-ios && xcodegen generate
-          fi
+          just --show ios-device || true
+          just --show ios-archive || true
+          cat pomme-ios/project.yml || true
 
-      - name: Build Rust static library for iOS
+      - name: Prepare MoltenVK, OpenAL and Xcode project
         run: |
-          cargo build --release --target aarch64-apple-ios -p pomme-ios || cargo build --release --target aarch64-apple-ios
+          if [ -f "tools/fetch_moltenvk.py" ]; then python3 tools/fetch_moltenvk.py; fi
+          if [ -f "pomme-ios/tools/fetch_moltenvk.py" ]; then (cd pomme-ios && python3 tools/fetch_moltenvk.py); fi
+          if [ -f "tools/build_openal.py" ]; then python3 tools/build_openal.py; fi
+          if [ -f "pomme-ios/tools/build_openal.py" ]; then (cd pomme-ios && python3 tools/build_openal.py); fi
+          cd pomme-ios
+          xcodegen generate
+
+      - name: Build Rust pomme-ios binary
+        run: |
+          cargo build --release --target aarch64-apple-ios --bin pomme-ios
 
       - name: Build Unsigned .app via Xcode
         run: |
           cd pomme-ios
-          PROJECT=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
-          SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/{getline; print; exit}' | xargs)
-          echo "Found project: $PROJECT, scheme: $SCHEME"
-          
           xcodebuild build \
-            -project "$PROJECT" \
-            -scheme "$SCHEME" \
+            -project Pomme.xcodeproj \
+            -scheme Pomme \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
             SYMROOT="$PWD/build"
 
       - name: Package into unsigned .ipa
         run: |
           mkdir -p Payload
           APP_PATH=$(find pomme-ios/build -name "*.app" | head -n 1)
+          echo "Found app at: $APP_PATH"
           cp -r "$APP_PATH" Payload/
           zip -r Pomme-unsigned.ipa Payload
 
