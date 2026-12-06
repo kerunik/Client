@@ -1,28 +1,29 @@
 name: Build Unsigned iOS IPA
 
 on:
-  workflow_dispatch: # Запуск вручную кнопкой во вкладке Actions
+  workflow_dispatch:
 
 jobs:
   build-ios:
     runs-on: macos-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with submodules
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install just and xcodegen
+        run: brew install just xcodegen
 
       - name: Install Rust target for iOS
         run: |
           rustup show
           rustup target add aarch64-apple-ios
 
-      - name: Install just and xcodegen
+      - name: Inspect recipes and pomme-ios
         run: |
-          brew install just xcodegen
-
-      - name: Inspect and prepare pomme-ios
-        run: |
-          ls -la
+          just --list || true
           ls -la pomme-ios/
           cat pomme-ios/README.md || true
           if [ -f "pomme-ios/project.yml" ]; then
